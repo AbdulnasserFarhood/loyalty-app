@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>لوحة التاجر</title>
+<title>لوحة الكاشير</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <style>
   :root {
@@ -54,6 +54,7 @@
   button.primary.alt { background: var(--card); }
   button.primary:disabled { opacity: .4; cursor: default; }
   #reader { width: 100%; margin-top: 12px; display: none; border-radius: 12px; overflow: hidden; }
+  .who { font-size: 14px; color: var(--muted); margin-bottom: 12px; }
   .phone { font-size: 14px; color: var(--muted); direction: ltr; text-align: right; }
   .big { font-size: 34px; font-weight: 800; margin: 8px 0; }
   .big span { color: var(--accent); }
@@ -66,17 +67,25 @@
 <body>
 <div class="wrap">
 
-  <!-- شاشة المفتاح -->
-  <div class="panel" id="key-screen">
-    <h1>دخول التاجر</h1>
-    <p>أدخل مفتاح المحل مرة وحدة، وبينحفظ على هالجهاز.</p>
-    <input id="key" type="password" placeholder="مفتاح المحل" dir="ltr">
-    <button class="primary" id="save-key">دخول</button>
-    <div class="msg" id="key-msg"></div>
+  <!-- شاشة تسجيل دخول الموظف -->
+  <div class="panel" id="login-screen">
+    <h1>دخول الموظف</h1>
+    <p>ادخل بحسابك الخاص.</p>
+
+    <label for="username">اسم المستخدم</label>
+    <input id="username" autocomplete="username" dir="ltr">
+
+    <label for="password">كلمة المرور</label>
+    <input id="password" type="password" autocomplete="current-password" dir="ltr">
+
+    <button class="primary" id="login-btn">دخول</button>
+    <div class="msg" id="login-msg"></div>
   </div>
 
   <!-- لوحة الكاشير -->
   <div id="main" class="hidden">
+    <div class="who" id="who"></div>
+
     <div class="panel">
       <button class="primary" id="scan-btn">امسح QR الزبون</button>
       <div id="reader"></div>
@@ -97,38 +106,77 @@
     </div>
 
     <div class="msg" id="status"></div>
-    <button class="logout" id="logout-btn">تغيير المحل</button>
+    <button class="logout" id="logout-btn">تسجيل خروج</button>
   </div>
 </div>
 
 <script>
-  const KEY = "merchant_key";
+  const TOKEN_KEY = "staff_token";
+  const NAME_KEY = "staff_name";
   const $ = id => document.getElementById(id);
 
-  let target = null;   // {phone} أو {card_code}
+  let target = null;
   let scanner = null;
 
-  function getKey() { return localStorage.getItem(KEY); }
+  function isLoggedIn() { return !!localStorage.getItem(TOKEN_KEY); }
 
-  function showKeyScreen(msg = "") {
-    $("key-screen").classList.remove("hidden");
+  function clearSession() {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(NAME_KEY);
+  }
+
+  function showLogin(msg = "") {
+    $("login-screen").classList.remove("hidden");
     $("main").classList.add("hidden");
-    $("key-msg").textContent = msg;
+    $("login-msg").textContent = msg;
   }
 
   function showMain() {
-    $("key-screen").classList.add("hidden");
+    $("login-screen").classList.add("hidden");
     $("main").classList.remove("hidden");
+    $("who").textContent = "مرحباً " + (localStorage.getItem(NAME_KEY) || "");
   }
 
   function setStatus(text) { $("status").textContent = text; }
+
+  async function login() {
+    const username = $("username").value.trim();
+    const password = $("password").value;
+    if (!username || !password) {
+      $("login-msg").textContent = "اكتب اسم المستخدم وكلمة المرور";
+      return;
+    }
+
+    $("login-btn").disabled = true;
+    try {
+      const r = await fetch("/api/staff/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        $("login-msg").textContent = typeof data.detail === "string" ? data.detail : "تعذّر الدخول";
+        return;
+      }
+      localStorage.setItem(TOKEN_KEY, data.token);
+      localStorage.setItem(NAME_KEY, data.name);
+      $("password").value = "";
+      $("login-msg").textContent = "";
+      showMain();
+    } catch {
+      $("login-msg").textContent = "تعذّر الاتصال بالسيرفر";
+    } finally {
+      $("login-btn").disabled = false;
+    }
+  }
 
   async function api(path, body) {
     const r = await fetch(path, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Merchant-Key": getKey() || "",
+        "Authorization": "Bearer " + (localStorage.getItem(TOKEN_KEY) || ""),
       },
       body: JSON.stringify(body),
     });
@@ -143,8 +191,8 @@
 
   function handleError(e) {
     if (e.status === 401) {
-      localStorage.removeItem(KEY);
-      return showKeyScreen("المفتاح غلط، أدخله من جديد");
+      clearSession();
+      return showLogin("انتهت الجلسة، سجّل دخول مرة ثانية");
     }
     setStatus(e.message);
   }
@@ -210,14 +258,8 @@
     $("reader").style.display = "none";
   }
 
-  $("save-key").addEventListener("click", () => {
-    const k = $("key").value.trim();
-    if (!k) return ($("key-msg").textContent = "اكتب المفتاح");
-    localStorage.setItem(KEY, k);
-    $("key").value = "";
-    showMain();
-  });
-
+  $("login-btn").addEventListener("click", login);
+  $("password").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
   $("scan-btn").addEventListener("click", startScan);
 
   $("lookup-btn").addEventListener("click", () => {
@@ -230,13 +272,13 @@
 
   $("logout-btn").addEventListener("click", async () => {
     await stopScan();
-    localStorage.removeItem(KEY);
+    clearSession();
     target = null;
     $("result").classList.add("hidden");
-    showKeyScreen();
+    showLogin("");
   });
 
-  getKey() ? showMain() : showKeyScreen();
+  isLoggedIn() ? showMain() : showLogin();
 </script>
 </body>
 </html>

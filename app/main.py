@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.routers import auth, merchant, wallet
+from app.routers import auth, merchant, staff, wallet
 
 app = FastAPI(title="Loyalty App")
 
@@ -10,6 +10,7 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 app.include_router(auth.router)
 app.include_router(wallet.router)
+app.include_router(staff.router)
 app.include_router(merchant.router)
 
 
