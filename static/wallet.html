@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>محفظتي</title>
+  <style>
+    :root {
+      --bg: #f4f1ec;
+      --card: #1f3b34;
+      --card-text: #f4f1ec;
+      --accent: #d9a441;
+      --text: #1d1d1b;
+      --muted: #6b6b66;
+      --surface: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: env(safe-area-inset-top, 0px) 16px env(safe-area-inset-bottom, 0px);
+    }
+    .wrap { max-width: 420px; margin: 0 auto; padding-top: 24px; }
+
+    .loyalty-card {
+      background: var(--card);
+      color: var(--card-text);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.15);
+    }
+    .merchant { font-size: 14px; opacity: .8; }
+    .reward-title { font-size: 20px; font-weight: 700; margin: 6px 0 18px; }
+    .points { font-size: 40px; font-weight: 800; color: var(--accent); }
+    .points small { font-size: 16px; color: var(--card-text); opacity: .8; font-weight: 400; }
+
+    .progress {
+      height: 10px;
+      background: rgba(255,255,255,.15);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 14px 0 8px;
+    }
+    .progress-bar {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      width: 0%;
+      transition: width .6s ease;
+    }
+    .progress-text { font-size: 13px; opacity: .85; }
+
+    h2 { font-size: 16px; margin: 26px 0 10px; }
+
+    .message {
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.05);
+    }
+    .message-title { font-weight: 700; margin-bottom: 4px; }
+    .message-body { font-size: 14px; color: var(--muted); line-height: 1.6; }
+
+    .notify-btn {
+      width: 100%;
+      margin-top: 18px;
+      padding: 14px;
+      border: none;
+      border-radius: 14px;
+      background: var(--text);
+      color: #fff;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .notify-btn:disabled { opacity: .5; cursor: default; }
+    .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 20px 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="loyalty-card">
+      <div class="merchant" id="merchant">...</div>
+      <div class="reward-title" id="reward">...</div>
+      <div class="points"><span id="points">0</span> <small>/ <span id="goal">0</span> نقطة</small></div>
+      <div class="progress"><div class="progress-bar" id="bar"></div></div>
+      <div class="progress-text" id="progress-text"></div>
+    </div>
+
+    <h2>رسائل من المحل</h2>
+    <div id="messages"></div>
+
+    <button class="notify-btn" id="notify-btn">فعّل الإشعارات</button>
+  </div>
+
+  <script>
+    function render(data) {
+      document.getElementById("merchant").textContent = data.merchant.name;
+      document.getElementById("reward").textContent = "المكافأة: " + data.reward;
+      document.getElementById("points").textContent = data.points;
+      document.getElementById("goal").textContent = data.goal;
+
+      const pct = Math.min(100, Math.round((data.points / data.goal) * 100));
+      document.getElementById("bar").style.width = pct + "%";
+
+      const remaining = Math.max(0, data.goal - data.points);
+      document.getElementById("progress-text").textContent =
+        remaining === 0 ? "مبروك! عندك مكافأة جاهزة" : "باقي " + remaining + " نقاط للمكافأة";
+
+      const box = document.getElementById("messages");
+      box.innerHTML = "";
+      if (!data.messages.length) {
+        box.innerHTML = '<div class="empty">ما في رسائل حالياً</div>';
+        return;
+      }
+      data.messages.forEach(m => {
+        const div = document.createElement("div");
+        div.className = "message";
+
+        const t = document.createElement("div");
+        t.className = "message-title";
+        t.textContent = m.title;
+
+        const b = document.createElement("div");
+        b.className = "message-body";
+        b.textContent = m.body;
+
+        div.appendChild(t);
+        div.appendChild(b);
+        box.appendChild(div);
+      });
+    }
+
+    fetch("/api/wallet")
+      .then(r => r.json())
+      .then(render)
+      .catch(() => {
+        document.getElementById("messages").innerHTML =
+          '<div class="empty">تعذّر تحميل المحفظة</div>';
+      });
+
+    // زر الإشعارات: رح نفعّله بالـ Web Push في خطوة لاحقة
+    document.getElementById("notify-btn").disabled = true;
+  </script>
+</body>
+</html>
