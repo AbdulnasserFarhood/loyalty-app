@@ -20,9 +20,9 @@
       font-family: system-ui, "Segoe UI", Tahoma, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: env(safe-area-inset-top, 0px) 16px env(safe-area-inset-bottom, 0px);
     }
-    .wrap { max-width: 420px; margin: 0 auto; padding-top: 24px; }
+    .wrap { max-width: 420px; margin: 0 auto; padding: 24px 16px; }
+    .hidden { display: none; }
 
     .loyalty-card {
       background: var(--card);
@@ -35,87 +35,171 @@
     .reward-title { font-size: 20px; font-weight: 700; margin: 6px 0 18px; }
     .points { font-size: 40px; font-weight: 800; color: var(--accent); }
     .points small { font-size: 16px; color: var(--card-text); opacity: .8; font-weight: 400; }
-
-    .progress {
-      height: 10px;
-      background: rgba(255,255,255,.15);
-      border-radius: 999px;
-      overflow: hidden;
-      margin: 14px 0 8px;
-    }
-    .progress-bar {
-      height: 100%;
-      background: var(--accent);
-      border-radius: 999px;
-      width: 0%;
-      transition: width .6s ease;
-    }
+    .progress { height: 10px; background: rgba(255,255,255,.15); border-radius: 999px; overflow: hidden; margin: 14px 0 8px; }
+    .progress-bar { height: 100%; background: var(--accent); border-radius: 999px; width: 0%; transition: width .6s ease; }
     .progress-text { font-size: 13px; opacity: .85; }
 
     h2 { font-size: 16px; margin: 26px 0 10px; }
-
-    .message {
-      background: var(--surface);
-      border-radius: 14px;
-      padding: 14px 16px;
-      margin-bottom: 10px;
-      box-shadow: 0 2px 8px rgba(0,0,0,.05);
-    }
+    .message { background: var(--surface); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
     .message-title { font-weight: 700; margin-bottom: 4px; }
     .message-body { font-size: 14px; color: var(--muted); line-height: 1.6; }
 
-    .notify-btn {
-      width: 100%;
-      margin-top: 18px;
-      padding: 14px;
-      border: none;
-      border-radius: 14px;
-      background: var(--text);
-      color: #fff;
-      font-size: 15px;
-      cursor: pointer;
+    .login { background: var(--surface); border-radius: 20px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+    .login h1 { font-size: 20px; margin: 0 0 6px; }
+    .login p { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+    input {
+      width: 100%; padding: 12px 14px; border: 1px solid #ddd; border-radius: 12px;
+      font-size: 16px; direction: ltr; text-align: left;
     }
-    .notify-btn:disabled { opacity: .5; cursor: default; }
+    button.primary {
+      width: 100%; margin-top: 16px; padding: 14px; border: none; border-radius: 14px;
+      background: var(--text); color: #fff; font-size: 15px; cursor: pointer;
+    }
+    button.primary:disabled { opacity: .5; cursor: default; }
+    .msg { font-size: 13px; color: var(--muted); margin-top: 12px; min-height: 18px; }
+    .logout { display: block; margin: 22px auto 0; background: none; border: none; color: var(--muted); font-size: 13px; cursor: pointer; text-decoration: underline; }
     .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 20px 0; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="loyalty-card">
-      <div class="merchant" id="merchant">...</div>
-      <div class="reward-title" id="reward">...</div>
-      <div class="points"><span id="points">0</span> <small>/ <span id="goal">0</span> نقطة</small></div>
-      <div class="progress"><div class="progress-bar" id="bar"></div></div>
-      <div class="progress-text" id="progress-text"></div>
+
+    <!-- شاشة تسجيل الدخول -->
+    <div class="login" id="login-screen">
+      <h1>دخول المحفظة</h1>
+      <p>أدخل رقم جوالك وراح يوصلك كود تحقق.</p>
+
+      <label for="phone">رقم الجوال</label>
+      <input id="phone" type="tel" placeholder="+96171000000">
+      <button class="primary" id="send-btn">أرسل الكود</button>
+
+      <div id="code-step" class="hidden">
+        <label for="code">الكود</label>
+        <input id="code" inputmode="numeric" maxlength="6" placeholder="000000">
+        <button class="primary" id="verify-btn">تأكيد</button>
+      </div>
+
+      <div class="msg" id="login-msg"></div>
     </div>
 
-    <h2>رسائل من المحل</h2>
-    <div id="messages"></div>
+    <!-- المحفظة -->
+    <div id="wallet-screen" class="hidden">
+      <div class="loyalty-card">
+        <div class="merchant" id="merchant"></div>
+        <div class="reward-title" id="reward"></div>
+        <div class="points"><span id="points">0</span> <small>/ <span id="goal">0</span> نقطة</small></div>
+        <div class="progress"><div class="progress-bar" id="bar"></div></div>
+        <div class="progress-text" id="progress-text"></div>
+      </div>
 
-    <button class="notify-btn" id="notify-btn">فعّل الإشعارات</button>
+      <h2>رسائل من المحل</h2>
+      <div id="messages"></div>
+
+      <button class="logout" id="logout-btn">تسجيل خروج</button>
+    </div>
+
   </div>
 
   <script>
-    function render(data) {
-      document.getElementById("merchant").textContent = data.merchant.name;
-      document.getElementById("reward").textContent = "المكافأة: " + data.reward;
-      document.getElementById("points").textContent = data.points;
-      document.getElementById("goal").textContent = data.goal;
+    const TOKEN_KEY = "wallet_token";
+    const $ = id => document.getElementById(id);
 
-      const pct = Math.min(100, Math.round((data.points / data.goal) * 100));
-      document.getElementById("bar").style.width = pct + "%";
+    function showLogin(msg = "") {
+      $("login-screen").classList.remove("hidden");
+      $("wallet-screen").classList.add("hidden");
+      $("login-msg").textContent = msg;
+    }
 
-      const remaining = Math.max(0, data.goal - data.points);
-      document.getElementById("progress-text").textContent =
+    function showWallet() {
+      $("login-screen").classList.add("hidden");
+      $("wallet-screen").classList.remove("hidden");
+    }
+
+    function errorText(data) {
+      if (typeof data.detail === "string") return data.detail;
+      return "صار خطأ، حاول مرة ثانية";
+    }
+
+    async function sendCode() {
+      const phone = $("phone").value.trim();
+      $("send-btn").disabled = true;
+      try {
+        const r = await fetch("/api/auth/otp/request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone }),
+        });
+        const data = await r.json();
+        if (!r.ok) {
+          $("login-msg").textContent = errorText(data);
+          return;
+        }
+        $("code-step").classList.remove("hidden");
+        $("login-msg").textContent = "أرسلنا الكود (شوفه بالـ terminal)";
+        $("code").focus();
+      } catch {
+        $("login-msg").textContent = "تعذّر الاتصال بالسيرفر";
+      } finally {
+        $("send-btn").disabled = false;
+      }
+    }
+
+    async function verifyCode() {
+      const phone = $("phone").value.trim();
+      const code = $("code").value.trim();
+      $("verify-btn").disabled = true;
+      try {
+        const r = await fetch("/api/auth/otp/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone, code }),
+        });
+        const data = await r.json();
+        if (!r.ok) {
+          $("login-msg").textContent = errorText(data);
+          return;
+        }
+        localStorage.setItem(TOKEN_KEY, data.token);
+        loadWallet();
+      } catch {
+        $("login-msg").textContent = "تعذّر الاتصال بالسيرفر";
+      } finally {
+        $("verify-btn").disabled = false;
+      }
+    }
+
+    function render(card) {
+      const box = $("messages");
+      if (!card) {
+        $("merchant").textContent = "";
+        $("reward").textContent = "ما عندك بطاقات بعد";
+        $("points").textContent = "0";
+        $("goal").textContent = "0";
+        $("bar").style.width = "0%";
+        $("progress-text").textContent = "";
+        box.innerHTML = '<div class="empty">زور أي محل مشترك بالنظام، وراح تنضاف بطاقتك</div>';
+        return;
+      }
+
+      $("merchant").textContent = card.merchant.name;
+      $("reward").textContent = "المكافأة: " + card.reward;
+      $("points").textContent = card.points;
+      $("goal").textContent = card.goal;
+
+      const pct = Math.min(100, Math.round((card.points / card.goal) * 100));
+      $("bar").style.width = pct + "%";
+
+      const remaining = Math.max(0, card.goal - card.points);
+      $("progress-text").textContent =
         remaining === 0 ? "مبروك! عندك مكافأة جاهزة" : "باقي " + remaining + " نقاط للمكافأة";
 
-      const box = document.getElementById("messages");
       box.innerHTML = "";
-      if (!data.messages.length) {
+      if (!card.messages.length) {
         box.innerHTML = '<div class="empty">ما في رسائل حالياً</div>';
         return;
       }
-      data.messages.forEach(m => {
+      card.messages.forEach(m => {
         const div = document.createElement("div");
         div.className = "message";
 
@@ -133,16 +217,38 @@
       });
     }
 
-    fetch("/api/wallet")
-      .then(r => r.json())
-      .then(render)
-      .catch(() => {
-        document.getElementById("messages").innerHTML =
-          '<div class="empty">تعذّر تحميل المحفظة</div>';
-      });
+    async function loadWallet() {
+      const token = localStorage.getItem(TOKEN_KEY);
+      if (!token) return showLogin();
 
-    // زر الإشعارات: رح نفعّله بالـ Web Push في خطوة لاحقة
-    document.getElementById("notify-btn").disabled = true;
+      try {
+        const r = await fetch("/api/wallet", {
+          headers: { Authorization: "Bearer " + token },
+        });
+        if (r.status === 401) {
+          localStorage.removeItem(TOKEN_KEY);
+          return showLogin("انتهت الجلسة، سجّل دخول مرة ثانية");
+        }
+        const data = await r.json();
+        showWallet();
+        render(data.card);
+      } catch {
+        showLogin("تعذّر تحميل المحفظة");
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem(TOKEN_KEY);
+      $("code-step").classList.add("hidden");
+      $("code").value = "";
+      showLogin("");
+    }
+
+    $("send-btn").addEventListener("click", sendCode);
+    $("verify-btn").addEventListener("click", verifyCode);
+    $("logout-btn").addEventListener("click", logout);
+
+    loadWallet();
   </script>
 </body>
 </html>
