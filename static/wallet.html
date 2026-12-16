@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>محفظتي</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
       --bg: #f4f1ec;
@@ -13,6 +14,9 @@
       --text: #1d1d1b;
       --muted: #6b6b66;
       --surface: #ffffff;
+      .qr-box { background: #fff; border-radius: 20px; padding: 20px; margin-top: 20px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+.qr-title { font-size: 15px; color: var(--muted); margin-bottom: 12px; }
+#qr { display: flex; justify-content: center; }
     }
     * { box-sizing: border-box; }
     body {
@@ -95,7 +99,10 @@
 
       <h2>رسائل من المحل</h2>
       <div id="messages"></div>
-
+<div class="qr-box">
+  <div class="qr-title">اعرض هالكود للكاشير</div>
+  <div id="qr"></div>
+</div>
       <button class="logout" id="logout-btn">تسجيل خروج</button>
     </div>
 
@@ -216,7 +223,18 @@
         box.appendChild(div);
       });
     }
-
+function drawQr(code) {
+  const box = $("qr");
+  box.innerHTML = "";
+  if (!code || typeof QRCode === "undefined") return;
+  new QRCode(box, {
+    text: code,
+    width: 200,
+    height: 200,
+    colorDark: "#1f3b34",
+    colorLight: "#ffffff",
+  });
+}
     async function loadWallet() {
       const token = localStorage.getItem(TOKEN_KEY);
       if (!token) return showLogin();
@@ -232,6 +250,7 @@
         const data = await r.json();
         showWallet();
         render(data.card);
+        drawQr(data.card_code);
       } catch {
         showLogin("تعذّر تحميل المحفظة");
       }
