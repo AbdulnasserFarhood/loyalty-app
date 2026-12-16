@@ -1,5 +1,5 @@
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone 
+import secrets
 from sqlalchemy import (
     Column,
     DateTime,
@@ -22,6 +22,7 @@ class Merchant(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(120), nullable=False)
+    api_key = Column(String(64), unique=True, nullable=False, default=lambda: secrets.token_urlsafe(24))
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     customers = relationship("MerchantCustomer", back_populates="merchant")
@@ -32,6 +33,7 @@ class Customer(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     phone = Column(String(20), unique=True, index=True, nullable=False)
+    card_code = Column(String(64), unique=True, nullable=False, default=lambda: secrets.token_urlsafe(16))
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     merchants = relationship("MerchantCustomer", back_populates="customer")

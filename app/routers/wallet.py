@@ -33,19 +33,19 @@ def get_wallet(
         .filter(MerchantCustomer.customer_id == customer.id)
         .first()
     )
-    if link is None:
-        return {"card": None}
 
-    return {
-        "card": {
+    card = None
+    if link is not None:
+        card = {
             "merchant": {"name": link.merchant.name},
             "points": link.points_balance,
-            "goal": 10,                 # TODO: لاحقاً من إعدادات التاجر
-            "reward": "حلاقة مجانية",   # TODO: لاحقاً من إعدادات التاجر
+            "goal": 10,
+            "reward": "حلاقة مجانية",
             "visits": link.visit_count,
-            "messages": [               # TODO: لاحقاً من جدول الرسائل
+            "messages": [
                 {"id": 1, "title": "عرض الأسبوع", "body": "خصم 20% على تنظيف البشرة هالأسبوع."},
                 {"id": 2, "title": "وحشتنا!", "body": "مرّ من عنّا، وعندك نقطتين بتقربك من المكافأة."},
             ],
         }
-    }
+
+    return {"card": card, "card_code": customer.card_code}
