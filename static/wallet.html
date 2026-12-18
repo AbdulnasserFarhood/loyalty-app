@@ -103,6 +103,8 @@
   <div class="qr-title">اعرض هالكود للكاشير</div>
   <div id="qr"></div>
 </div>
+<button class="primary" id="notify-btn">فعّل الإشعارات</button>
+<div class="msg" id="notify-msg"></div>
       <button class="logout" id="logout-btn">تسجيل خروج</button>
     </div>
 
@@ -255,7 +257,52 @@ function drawQr(code) {
         showLogin("تعذّر تحميل المحفظة");
       }
     }
+  function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+}
 
+async function enableNotifications() {
+  const msg = $("notify-msg");
+
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    msg.textContent = "متصفحك ما بيدعم الإشعارات";
+    return;
+  }
+
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") {
+      msg.textContent = "ما سمحت بالإشعارات";
+      return;
+    }
+
+    const reg = await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.ready;
+
+    const { key } = await (await fetch("/api/push/public-key")).json();
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(key),
+    });
+
+    const json = sub.toJSON();
+    const r = await fetch("/api/push/subscribe", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + localStorage.getItem(TOKEN_KEY),
+      },
+      body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys }),
+    });
+
+    msg.textContent = r.ok ? "تم تفعيل الإشعارات ✅" : "تعذّر حفظ الاشتراك";
+  } catch (e) {
+    msg.textContent = "تعذّر تفعيل الإشعارات: " + e.message;
+  }
+}
     function logout() {
       localStorage.removeItem(TOKEN_KEY);
       $("code-step").classList.add("hidden");
@@ -266,7 +313,7 @@ function drawQr(code) {
     $("send-btn").addEventListener("click", sendCode);
     $("verify-btn").addEventListener("click", verifyCode);
     $("logout-btn").addEventListener("click", logout);
-
+   $("notify-btn").addEventListener("click", enableNotifications);
     loadWallet();
   </script>
 </body>
