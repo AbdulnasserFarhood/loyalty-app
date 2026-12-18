@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Customer, MerchantCustomer, StaffUser
 from app.routers.staff import current_staff
-from app.services import points
+from app.services import points, push
 
 router = APIRouter(prefix="/api/merchant", tags=["merchant"])
 
@@ -41,6 +41,13 @@ def _summary(db: Session, merchant_id: int, customer: Customer) -> dict:
     }
 
 
+def _notify(db: Session, customer_id: int, title: str, body: str) -> None:
+    try:
+        push.send_to_customer(db, customer_id, title, body)
+    except Exception as e:
+        print("[PUSH ERROR]", e, flush=True)
+
+
 @router.post("/lookup")
 def lookup(
     body: Target,
@@ -59,7 +66,15 @@ def visit(
 ):
     customer = _resolve(db, body)
     points.add_visit(db, staff.merchant_id, customer, cashier=f"staff:{staff.id}")
-    return _summary(db, staff.merchant_id, customer)
+    summary = _summary(db, staff.merchant_id, customer)
+
+    if summary["ready"]:
+        msg = "مبروك! عندك مكافأة جاهزة 🎉"
+    else:
+        msg = f"أضفنا نقطة، صرت عندك {summary['points']} من {summary['goal']}"
+    _notify(db, customer.id, "محفظتي", msg)
+
+    return summary
 
 
 @router.post("/redeem")
@@ -70,4 +85,10 @@ def redeem(
 ):
     customer = _resolve(db, body)
     points.redeem(db, staff.merchant_id, customer, cashier=f"staff:{staff.id}")
-    return _summary(db, staff.merchant_id, customer)
+    summary = _summary(db, staff.merchant_id, customer)
+
+    _notify(
+        db, customer.id, "تم صرف المكافأة ✅",
+        f"استمتع! رصيدك الحالي {summary['points']} نقاط",
+    )
+    return summary
